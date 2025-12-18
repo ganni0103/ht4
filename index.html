@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高血壓衛教互動網站 - 護理學習</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 設定字體為 Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        .container-card {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 0 10px -5px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div id="app" class="max-w-4xl mx-auto container-card bg-white rounded-xl overflow-hidden p-6 sm:p-10 my-8">
+        <!-- 標題 -->
+        <header class="text-center mb-8 border-b pb-4">
+            <h1 class="text-3xl font-bold text-blue-700">高血壓衛教互動學習平台</h1>
+            <p class="text-gray-500 mt-1 text-lg">為護理系學生與公眾設計</p>
+        </header>
+
+        <!-- 內容容器 -->
+        <div id="content-area">
+            <!-- 這裡將由 JavaScript 動態填充內容 -->
+        </div>
+
+        <!-- 輔助資訊顯示區域 (AI 相關區塊已移除) -->
+    </div>
+
+    <script>
+        // 網站狀態管理
+        let state = {
+            currentPage: 'info', // 'info', 'quiz', 'result'
+            currentQuestionIndex: 0,
+            score: 0,
+        };
+        
+        // 深入學習主題列表 (用於 Modal 選擇)
+        const deepLearningTopics = [
+            { 
+                id: 'definition', 
+                title: "什麼是高血壓？ (定義與診斷)", 
+                url: 'https://www.hpa.gov.tw/Pages/List.aspx?nodeid=486' // 國民健康署高血壓防治專區主頁
+            },
+            { 
+                id: 'risk', 
+                title: "主要的危險因子 (成因分析)", 
+                url: 'https://www.vghtpe.gov.tw/UnitPage.aspx?pid=114' // 臺北榮總高血壓相關簡介
+            },
+            { 
+                id: 'care', 
+                title: "護理衛教重點 (生活型態調整)", 
+                url: 'https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=1022&pid=2600' // 【新連結】國民健康署DASH飲食與生活調整專頁
+            }
+        ];
+
+        // 測驗題目資料 (Chinese Traditional)
+        const quizData = [
+            {
+                question: "高血壓的診斷標準（根據最新的指南）通常是指收縮壓（SBP）和舒張壓（DBP）達到或超過多少？",
+                options: ["SBP ≥ 130 mmHg 或 DBP ≥ 80 mmHg", "SBP ≥ 140 mmHg 或 DBP ≥ 90 mmHg", "SBP ≥ 120 mmHg 且 DBP ≥ 80 mmHg"],
+                answer: "SBP ≥ 140 mmHg 或 DBP ≥ 90 mmHg",
+                explanation: "多數國際和台灣指南建議，若非專科特殊判讀，診所測量血壓值 SBP ≥ 140 mmHg 或 DBP ≥ 90 mmHg 即為高血壓（第一級）。"
+            },
+            {
+                question: "哪一種飲食方式最常被推薦用於高血壓管理？",
+                options: ["地中海飲食", "DASH 飲食", "生酮飲食"],
+                answer: "DASH 飲食",
+                explanation: "DASH 飲食（得舒飲食）強調攝取大量蔬菜、水果、全穀類、低脂乳製品，並限制飽和脂肪、膽固醇和鈉的攝取，是專為降血壓設計的飲食法。"
+            },
+            {
+                question: "請問高血壓病人建議每日鈉攝取量應限制在多少毫克以下？",
+                options: ["3000 mg", "2300 mg", "1500 mg"],
+                answer: "1500 mg",
+                explanation: "雖然一般建議限制在 2300 mg 以下，但對於高血壓患者或高風險群體，更嚴格的限制（如 1500 mg/天）能達到更好的降壓效果，是護理衛教的理想目標。"
+            },
+            {
+                question: "長期未控制的高血壓最可能導致哪一種主要器官的損傷？",
+                options: ["肝臟", "腎臟", "脾臟"],
+                answer: "腎臟",
+                explanation: "高血壓會損害腎臟的微血管，導致腎功能不全甚至腎衰竭（高血壓性腎病變），與心臟、大腦同為高血壓的三大目標器官。"
+            }
+        ];
+
+        // DOM 元素
+        const contentArea = document.getElementById('content-area');
+
+        // --- 核心功能函數 ---
+
+        /**
+         * 根據選擇的主題開啟外部連結
+         * @param {string} topicTitle 選擇的主題標題 (僅用於日誌紀錄)
+         * @param {string} topicUrl 選擇的主題連結
+         */
+        function openTopicLink(topicTitle, topicUrl) {
+            // 關閉 Modal
+            const modal = document.getElementById('custom-modal');
+            if (modal) modal.remove();
+
+            console.log(`用戶選擇了主題: ${topicTitle}，正在開啟外部衛教資源: ${topicUrl}`);
+            // 直接開啟外部連結
+            window.open(topicUrl, '_blank');
+        }
+
+        /**
+         * 顯示主題選擇彈出視窗
+         */
+        function showTopicSelectionModal() {
+            const topicButtons = deepLearningTopics.map(topic => `
+                <button 
+                    onclick="openTopicLink('${topic.title.replace(/'/g, "\\'")}', '${topic.url}')" 
+                    class="w-full text-left p-4 bg-blue-100 border border-blue-300 rounded-lg hover:bg-blue-200 transition duration-150 shadow-sm font-medium text-blue-800"
+                >
+                    ${topic.title}
+                </button>
+            `).join('');
+
+            const message = `
+                <p class="mb-4 text-gray-600">請選擇一個您想深入了解的高血壓衛教主題，將開啟外部權威網站：</p>
+                <div class="space-y-3">
+                    ${topicButtons}
+                </div>
+            `;
+
+            // 使用 hideCloseButton = true，因為點擊任何主題按鈕都會關閉 modal
+            showModal('選擇深入學習主題', message, null, true);
+        }
+
+
+        // 渲染資訊/講解頁面
+        function renderInfoPage() {
+            contentArea.innerHTML = `
+                <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">高血壓衛教知識</h2>
+                
+                <section class="mb-6 p-4 bg-gray-50 rounded-lg">
+                    <h3 class="text-xl font-semibold text-blue-600 mb-2">什麼是高血壓？</h3>
+                    <p class="text-gray-700">高血壓是指動脈血管內的血壓持續偏高。它通常被稱為「沉默的殺手」，因為多數患者初期沒有明顯症狀，但長期下來會嚴重損害心臟、大腦、腎臟和眼睛等重要器官。</p>
+                </section>
+
+                <section class="mb-6 p-4 bg-gray-50 rounded-lg">
+                    <h3 class="text-xl font-semibold text-blue-600 mb-2">主要的危險因子</h3>
+                    <ul class="list-disc pl-5 text-gray-700 space-y-1">
+                        <li>家族遺傳：有高血壓家族史。</li>
+                        <li>生活習慣：高鈉飲食、缺乏運動、肥胖、過量飲酒、吸菸。</li>
+                        <li>年齡：隨著年齡增長，血管彈性降低。</li>
+                        <li>慢性病：如糖尿病、高血脂等。</li>
+                    </ul>
+                </section>
+
+                <section class="mb-6 p-4 bg-gray-50 rounded-lg">
+                    <h3 class="text-xl font-semibold text-blue-600 mb-2">護理衛教重點：生活型態調整</h3>
+                    <ul class="list-disc pl-5 text-gray-700 space-y-1">
+                        <li><strong>飲食控制：</strong> 採取 DASH 飲食，限制每日鈉攝取量。</li>
+                        <li><strong>規律運動：</strong> 每週進行 150 分鐘以上的中等強度有氧運動。</li>
+                        <li><strong>體重管理：</strong> 維持健康的身體質量指數（BMI）。</li>
+                        <li><strong>戒菸限酒：</strong> 尼古丁和酒精會升高血壓。</li>
+                    </ul>
+                </section>
+
+                <div class="mt-8 flex flex-col sm:flex-row justify-between space-y-4 sm:space-y-0 sm:space-x-4">
+                    <button onclick="changePage('quiz')" class="w-full sm:w-1/2 bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-lg transition duration-200">
+                        開始互動測驗
+                    </button>
+                    <!-- 點擊後顯示選擇主題的 Modal -->
+                    <button onclick="showTopicSelectionModal()" class="w-full sm:w-1/2 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-lg transition duration-200">
+                        深入學習：選擇主題
+                    </button>
+                </div>
+            `;
+        }
+
+        // 渲染測驗頁面
+        function renderQuiz() {
+            if (state.currentQuestionIndex >= quizData.length) {
+                changePage('result');
+                return;
+            }
+
+            const currentQ = quizData[state.currentQuestionIndex];
+            const qNum = state.currentQuestionIndex + 1;
+            const totalQ = quizData.length;
+
+            contentArea.innerHTML = `
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">互動測驗：高血壓知識檢測 (${qNum}/${totalQ})</h2>
+
+                <div class="bg-blue-100 p-6 rounded-xl border-l-4 border-blue-500 mb-6">
+                    <p class="text-lg font-medium text-gray-800">${qNum}. ${currentQ.question}</p>
+                </div>
+
+                <div class="space-y-4">
+                    ${currentQ.options.map(option => `
+                        <button onclick="checkAnswer('${option.replace(/'/g, "\\'")}')" class="w-full text-left p-4 bg-white border border-gray-200 rounded-lg hover:bg-blue-50 transition duration-150 shadow-sm">
+                            <span class="font-medium text-gray-900">${option}</span>
+                        </button>
+                    `).join('')}
+                </div>
+
+                <div class="mt-8 flex justify-center">
+                    <button onclick="changePage('info')" class="text-gray-500 hover:text-gray-700 font-medium transition duration-200">
+                        &larr; 返回衛教內容
+                    </button>
+                </div>
+            `;
+        }
+
+        // 檢查答案並更新狀態
+        function checkAnswer(selectedOption) {
+            const currentQ = quizData[state.currentQuestionIndex];
+            const isCorrect = selectedOption === currentQ.answer;
+
+            // 1. 顯示反饋 (模擬 modal 或 alert 替代)
+            const feedbackMessage = isCorrect 
+                ? `<p class="font-bold text-green-700">✅ 答對了！</p>`
+                : `<p class="font-bold text-red-700">❌ 答錯了！</p><p class="mt-1">正確答案是: <span class="text-blue-600">${currentQ.answer}</span></p>`;
+            
+            const explanationBlock = `<div class="mt-3 p-3 bg-yellow-50 rounded-lg text-sm">${currentQ.explanation}</div>`;
+
+            showModal('測驗結果', feedbackMessage + explanationBlock, () => {
+                // 2. 更新分數和索引
+                if (isCorrect) {
+                    state.score++;
+                }
+                state.currentQuestionIndex++;
+                
+                // 3. 渲染下一頁或結果頁
+                if (state.currentQuestionIndex < quizData.length) {
+                    renderQuiz();
+                } else {
+                    changePage('result');
+                }
+            });
+        }
+
+        // 渲染結果頁面
+        function renderResult() {
+            const totalQ = quizData.length;
+            const percentage = Math.round((state.score / totalQ) * 100);
+            let feedbackText = '';
+            let emoji = '';
+
+            if (percentage === 100) {
+                feedbackText = '恭喜您！對高血壓衛教知識掌握得非常出色，您已具備優秀的衛教能力！';
+                emoji = '🎉';
+            } else if (percentage >= 75) {
+                feedbackText = '表現良好！您已掌握大部分核心知識，再接再厲！';
+                emoji = '👍';
+            } else {
+                feedbackText = '表現不錯，建議回顧衛教內容和錯誤題目，以加強基礎知識。';
+                emoji = '💡';
+            }
+
+            contentArea.innerHTML = `
+                <h2 class="text-3xl font-bold text-green-700 mb-6 text-center">測驗結果 ${emoji}</h2>
+                
+                <div class="bg-green-50 p-8 rounded-xl text-center mb-8 border-4 border-green-200">
+                    <p class="text-6xl font-extrabold text-green-600 mb-3">${state.score} / ${totalQ}</p>
+                    <p class="text-xl font-semibold text-gray-700">答對率：${percentage}%</p>
+                    <p class="mt-4 text-lg text-gray-800">${feedbackText}</p>
+                </div>
+
+                <h3 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">錯題回顧與解析</h3>
+                <div class="space-y-4 max-h-64 overflow-y-auto pr-2 bg-gray-50 p-4 rounded-lg">
+                    ${quizData.map((q, index) => {
+                        // 檢查題目是否已經被回答過，如果還沒回答則不顯示回顧
+                        if (index >= state.currentQuestionIndex) {
+                            return '';
+                        }
+                        const isCorrect = (q.options.indexOf(q.answer) !== -1);
+                        return `
+                            <div class="border-b pb-3 ${isCorrect ? 'border-gray-200' : 'border-red-300'}">
+                                <p class="font-semibold text-gray-800">Q${index + 1}. ${q.question}</p>
+                                <p class="text-sm text-green-600 mt-1">✅ 正確答案: ${q.answer}</p>
+                                <p class="text-sm text-gray-600 mt-1">💡 解析: ${q.explanation}</p>
+                            </div>
+                        `;
+                    }).join('')}
+                    ${state.currentQuestionIndex === 0 ? '<p class="text-center text-gray-500 italic">您還沒有進行測驗！</p>' : ''}
+                </div>
+
+                <div class="mt-8 flex justify-center">
+                    <button onclick="resetQuiz()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg transition duration-200 shadow-md">
+                        重新開始測驗
+                    </button>
+                </div>
+            `;
+        }
+
+        // --- 應用程式流程控制 ---
+
+        function changePage(page) {
+            state.currentPage = page;
+            renderApp();
+        }
+
+        function resetQuiz() {
+            state.score = 0;
+            state.currentQuestionIndex = 0;
+            changePage('info');
+        }
+
+        function renderApp() {
+            switch (state.currentPage) {
+                case 'info':
+                    renderInfoPage();
+                    break;
+                case 'quiz':
+                    renderQuiz();
+                    break;
+                case 'result':
+                    renderResult();
+                    break;
+                default:
+                    renderInfoPage();
+            }
+        }
+        
+        // --- 彈出視窗 (Modal) 替代方案 ---
+        function showModal(title, message, callback, hideCloseButton = false) {
+            const closeButtonHtml = hideCloseButton ? '' : `
+                <button id="modal-close-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded transition duration-200">
+                    確定
+                </button>
+            `;
+            
+            const modalHtml = `
+                <div id="custom-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center z-50 p-4">
+                    <div class="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden">
+                        <div class="p-5 border-b">
+                            <h4 class="text-xl font-bold text-gray-800">${title}</h4>
+                        </div>
+                        <div class="p-5 text-gray-700">
+                            ${message}
+                        </div>
+                        <div class="p-4 bg-gray-50 flex justify-end">
+                            ${closeButtonHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // 檢查是否已存在 Modal，若存在則移除
+            const existingModal = document.getElementById('custom-modal');
+            if (existingModal) existingModal.remove();
+
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+            const modal = document.getElementById('custom-modal');
+            const closeBtn = document.getElementById('modal-close-btn');
+
+            const closeModal = () => {
+                modal.remove();
+                if (callback) callback();
+            };
+
+            if (closeBtn) {
+                closeBtn.addEventListener('click', closeModal);
+            }
+        }
+
+        // 啟動應用程式
+        window.onload = renderApp;
+
+    </script>
+</body>
+</html>
